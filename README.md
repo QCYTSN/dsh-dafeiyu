@@ -27,6 +27,14 @@
 - 支持拖动、摸头、戳身体、碰尾巴，以及大小、气泡、声音和减少动态设置。
 - 可选在 DSH 页面右下角显示轻量角色，默认关闭。
 
+### 可选：接入 Chubbyfish 人格锚（实验）
+
+默认关闭。开启后气泡会多一行姿态，例如：
+
+`分析阶段 · 人格 设边界/拒绝（set_boundary） 35% · defensive`
+
+姿态来自本地 [Chubbyfish](https://github.com/williamchen520/Chubbyfish) sidecar（`python -m service.app --port 8765`）。它用五维人格基线、六个关系状态和模式机决定「这一轮用什么姿态」，并把边界、承诺、冲突、偏好存进一个小型记忆库；大肥鱼只负责显示。sidecar 不可用时自动跳过，不影响原功能。详见 [`docs/persona.md`](docs/persona.md)。
+
 状态来自 DSH 会话事件。大肥鱼不会读取屏幕；推理强度与进度只显示上游实际提供的信息。
 
 ## 先选你的 DSH 客户端

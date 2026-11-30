@@ -21,3 +21,6 @@
         clientTarget: auto
         balanceEnabled: true
         balanceSource: auto
+        personaEnabled: false
+        personaEndpoint: http://127.0.0.1:8765
+        personaId: chubby_calm

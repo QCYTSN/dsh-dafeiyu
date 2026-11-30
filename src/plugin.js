@@ -16,6 +16,7 @@ import {
   CompanionState,
   createMessage,
 } from './protocol.js'
+import { createPersonaBridge, sessionIdOf, userTextOf } from './persona-bridge.js'
 
 const require = createRequire(import.meta.url)
 const pkg = require('../package.json')
@@ -61,6 +62,9 @@ export const Config = Schema.object({
   clientTarget: Schema.union(['auto', 'web', 'desktop']).default('auto').description('打开 DSH 的目标客户端（自动识别 WebUI／桌面端）'),
   balanceEnabled: Schema.boolean().default(true).description('在状态气泡和设置页显示 DeepSeek 余额'),
   balanceSource: Schema.union(['auto', 'api-key', 'account']).default('auto').description('余额来源：自动优先 API Key，也可选择已登录账户'),
+  personaEnabled: Schema.boolean().default(false).description('在气泡中显示 Chubbyfish 人格姿态（实验）'),
+  personaEndpoint: Schema.string().default('http://127.0.0.1:8765').description('Chubbyfish sidecar 地址'),
+  personaId: Schema.string().default('chubby_calm').description('Chubbyfish 人格 id'),
 }).description('由 DeepSeek Harness 状态驱动的桌面大肥鱼伴侣')
 
 // Mark fields, rather than the root object: current DSH passes each volatile
@@ -82,6 +86,9 @@ const defaults = Object.freeze({
   clientTarget: 'auto',
   balanceEnabled: true,
   balanceSource: 'auto',
+  personaEnabled: false,
+  personaEndpoint: 'http://127.0.0.1:8765',
+  personaId: 'chubby_calm',
 })
 
 const SOUND_STATES = new Set(['SUCCESS', 'ERROR', 'APPROVAL'])
@@ -107,6 +114,9 @@ function publicConfig(config = {}) {
     clientTarget: config.clientTarget ?? defaults.clientTarget,
     balanceEnabled: config.balanceEnabled !== false,
     balanceSource: config.balanceSource ?? defaults.balanceSource,
+    personaEnabled: config.personaEnabled === true,
+    personaEndpoint: config.personaEndpoint ?? defaults.personaEndpoint,
+    personaId: config.personaId ?? defaults.personaId,
   }
 }
 
@@ -486,6 +496,11 @@ function mountCompanion(ctx, config = {}, eventCtx = ctx, logger) {
     logger.info?.('dsh-dafeiyu companion bridge started')
   }
 
+  const personaBridge = createPersonaBridge({
+    endpoint: settings.get().personaEndpoint,
+    personality: settings.get().personaId,
+  })
+
   startRuntime(settings.get())
   balance.configure(settings.get().enabled !== false && settings.get().balanceEnabled, settings.get().balanceSource)
 
@@ -499,7 +514,13 @@ function mountCompanion(ctx, config = {}, eventCtx = ctx, logger) {
   const offEvent = eventCtx.on('session/event', (session, event) => {
     if (!bridge || !reducer) return
     try {
-      for (const message of reducer.handle(session, event)) bridge.send(message)
+      const personaSession = sessionIdOf(session)
+      if (settings.get().personaEnabled === true && event?.type === 'user/message') {
+        void personaBridge.observe(personaSession, userTextOf(event))
+      }
+      for (const message of reducer.handle(session, event)) {
+        bridge.send(personaBridge.decorate(personaSession, message))
+      }
     } catch (error) {
       logger.error?.('dsh-dafeiyu failed to handle session event', error)
     }

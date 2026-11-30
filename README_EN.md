@@ -27,6 +27,14 @@ BigFish starts and stops with its DSH Host. A transparent, frameless native wind
 - Dragging, head pats, body pokes, tail interaction, size controls, sounds, and reduced motion.
 - An optional lightweight companion inside the DSH page, disabled by default.
 
+### Optional: Chubbyfish persona anchor (experimental)
+
+Off by default. When enabled, the bubble gains one line:
+
+`分析阶段 · 人格 设边界/拒绝（set_boundary） 35% · defensive`
+
+The posture comes from a local [Chubbyfish](https://github.com/williamchen520/Chubbyfish) sidecar (`python -m service.app --port 8765`). It keeps five trait baselines, six relational states and a mode machine, and stores boundaries, promises, conflicts and preferences in a small memory store; the pet only displays the result. If the sidecar is down the line is skipped and the pet behaves exactly as before. See [`docs/persona.md`](docs/persona.md).
+
 BigFish observes DSH session events. It does not read your screen. Reasoning effort and progress are shown only when supplied by the Host.
 
 ## Choose your client
