@@ -20,6 +20,7 @@ export const CompanionMessageKind = Object.freeze({
   TASKS: 'tasks',
   CONFIG: 'config',
   BALANCE: 'balance',
+  PERSONA: 'persona',
   SETTINGS: 'settings',
   PING: 'ping',
   PONG: 'pong',
@@ -56,6 +57,12 @@ export function assertCompanionMessage(value) {
   if ((value.kind === CompanionMessageKind.STATE || value.kind === CompanionMessageKind.PULSE)
     && !states.has(value.state)) {
     throw new TypeError(`Unknown companion state: ${String(value.state)}`)
+  }
+  if (value.kind === CompanionMessageKind.PERSONA) {
+    const state = value.animation?.state
+    if (state !== null && state !== undefined && !states.has(state)) {
+      throw new TypeError(`Unknown persona animation state: ${String(state)}`)
+    }
   }
   return value
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   createPersonaBridge,
+  personaAnimation,
   personaLine,
   sessionIdOf,
   userTextOf,
@@ -35,6 +36,7 @@ test('persona bridge sends the decision request and caches the posture', async (
 
 test('persona bridge decorates state and pulse messages only', async () => {
   const bridge = createPersonaBridge({
+    animate: true,
     fetchImpl: async () => ({
       ok: true,
       json: async () => ({
@@ -49,6 +51,10 @@ test('persona bridge decorates state and pulse messages only', async () => {
 
   const state = bridge.decorate('s1', { kind: 'state', detail: '分析阶段' })
   assert.match(state.detail, /人格 安抚（soothe） 40%/)
+  const personaMessage = bridge.message('s1')
+  assert.equal(personaMessage.kind, 'persona')
+  assert.equal(personaMessage.animation.state, null)
+  assert.equal(personaMessage.detail, '人格 安抚（soothe） 40%')
 
   const task = bridge.decorate('s1', { kind: 'task', message: '任务' })
   assert.equal(task.detail, undefined)
@@ -72,6 +78,13 @@ test('persona bridge ignores empty text and empty behavior', async () => {
   })
   assert.equal(await bridge.observe('s1', ''), null)
   assert.equal(await bridge.observe('s1', 'hi'), null)
+})
+
+test('persona animation maps only postures with a real clip', () => {
+  assert.equal(personaAnimation({ behavior: 'deliberate' }).state, 'THINKING')
+  assert.equal(personaAnimation({ behavior: 'tool_report' }).activity, 'using-tool')
+  assert.equal(personaAnimation({ behavior: 'soothe' }).state, null)
+  assert.equal(personaAnimation({ behavior: 'set_boundary' }).state, null)
 })
 
 test('helpers read text and session ids defensively', () => {

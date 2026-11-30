@@ -63,6 +63,7 @@ export const Config = Schema.object({
   balanceEnabled: Schema.boolean().default(true).description('在状态气泡和设置页显示 DeepSeek 余额'),
   balanceSource: Schema.union(['auto', 'api-key', 'account']).default('auto').description('余额来源：自动优先 API Key，也可选择已登录账户'),
   personaEnabled: Schema.boolean().default(false).description('在气泡中显示 Chubbyfish 人格姿态（实验）'),
+  personaAnimate: Schema.boolean().default(false).description('允许人格姿态短暂借用 idle 动画（实验）'),
   personaEndpoint: Schema.string().default('http://127.0.0.1:8765').description('Chubbyfish sidecar 地址'),
   personaId: Schema.string().default('chubby_calm').description('Chubbyfish 人格 id'),
 }).description('由 DeepSeek Harness 状态驱动的桌面大肥鱼伴侣')
@@ -87,6 +88,7 @@ const defaults = Object.freeze({
   balanceEnabled: true,
   balanceSource: 'auto',
   personaEnabled: false,
+  personaAnimate: false,
   personaEndpoint: 'http://127.0.0.1:8765',
   personaId: 'chubby_calm',
 })
@@ -115,6 +117,7 @@ function publicConfig(config = {}) {
     balanceEnabled: config.balanceEnabled !== false,
     balanceSource: config.balanceSource ?? defaults.balanceSource,
     personaEnabled: config.personaEnabled === true,
+    personaAnimate: config.personaAnimate === true,
     personaEndpoint: config.personaEndpoint ?? defaults.personaEndpoint,
     personaId: config.personaId ?? defaults.personaId,
   }
@@ -499,6 +502,7 @@ function mountCompanion(ctx, config = {}, eventCtx = ctx, logger) {
   const personaBridge = createPersonaBridge({
     endpoint: settings.get().personaEndpoint,
     personality: settings.get().personaId,
+    animate: settings.get().personaAnimate === true,
   })
 
   startRuntime(settings.get())
@@ -516,7 +520,11 @@ function mountCompanion(ctx, config = {}, eventCtx = ctx, logger) {
     try {
       const personaSession = sessionIdOf(session)
       if (settings.get().personaEnabled === true && event?.type === 'user/message') {
-        void personaBridge.observe(personaSession, userTextOf(event))
+        void personaBridge.observe(personaSession, userTextOf(event)).then((persona) => {
+          if (!persona || !bridge) return
+          const personaMessage = personaBridge.message(personaSession)
+          if (personaMessage) bridge.send(personaMessage)
+        })
       }
       for (const message of reducer.handle(session, event)) {
         bridge.send(personaBridge.decorate(personaSession, message))

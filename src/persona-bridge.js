@@ -26,9 +26,32 @@ export function personaLine(persona) {
   return `人格 ${posture}${p}${mode}`
 }
 
+const PERSONA_ANIMATION = {
+  deliberate: { state: 'THINKING', reason: 'thinking clip' },
+  probe: { state: 'THINKING', reason: 'thinking / listening' },
+  tool_report: { state: 'WORKING', activity: 'using-tool', reason: 'working clip' },
+  terse: { state: 'IDLE', reason: 'short reply' },
+  handoff: { state: 'WAITING', reason: 'handoff / waiting' },
+  soothe: { state: null, reason: 'bubble only: no soothe clip' },
+  banter: { state: null, reason: 'bubble only: no banter clip' },
+  set_boundary: { state: null, reason: 'bubble only: do not reuse ERROR' },
+}
+
+export function personaAnimation(persona) {
+  const behavior = String(persona?.behavior ?? '')
+  const plan = PERSONA_ANIMATION[behavior] ?? { state: null, reason: 'unknown behavior' }
+  return {
+    state: plan.state ?? null,
+    activity: plan.activity ?? null,
+    ttlMs: plan.state ? 1400 : null,
+    reason: plan.reason,
+  }
+}
+
 export function createPersonaBridge({
   endpoint = DEFAULT_ENDPOINT,
   personality = 'chubby_calm',
+  animate = false,
   timeoutMs = 1500,
   fetchImpl = globalThis.fetch,
 } = {}) {
@@ -75,5 +98,18 @@ export function createPersonaBridge({
     }
   }
 
-  return { observe, decorate, cache }
+  function message(sessionId) {
+    const persona = cache.get(sessionId)
+    if (!persona) return null
+    return {
+      protocolVersion: 1,
+      kind: 'persona',
+      timestamp: Date.now(),
+      persona,
+      animation: animate ? personaAnimation(persona) : null,
+      detail: personaLine(persona),
+    }
+  }
+
+  return { observe, decorate, message, cache }
 }

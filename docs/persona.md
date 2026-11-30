@@ -1,6 +1,6 @@
 # 可选：Chubbyfish 人格锚
 
-大肥鱼原本只显示「任务进行到哪一步」。这个可选能力多加一层：**同一个 agent 在同样任务下，用什么姿态说话**。姿态由本地 [Chubbyfish](https://github.com/williamchen520/Chubbyfish) 计算，大肥鱼只把它显示在气泡里。
+大肥鱼原本只显示「任务进行到哪一步」。这个可选能力多加一层：**同一个 agent 在同样任务下，用什么姿态说话**。姿态由本地 [Chubbyfish](https://github.com/williamchen520/Chubbyfish) 计算，大肥鱼把它显示在气泡里，并可选地借用空闲时的短动画。
 
 默认关闭，开启后失败也不影响原功能（sidecar 不可用就跳过）。
 
@@ -58,6 +58,7 @@
 | 字段 | 默认 | 说明 |
 |---|---|---|
 | `personaEnabled` | `false` | 开启人格行 |
+| `personaAnimate` | `false` | 允许空闲时短暂借用人格动画（实验） |
 | `personaEndpoint` | `http://127.0.0.1:8765` | sidecar 地址 |
 | `personaId` | `chubby_calm` | 人格 id |
 
@@ -69,6 +70,38 @@
 - 改 `personaEndpoint` / `personaId` 需要重载插件；
 - sidecar 是外部进程，本项目不负责启动它。
 
-## 上游集成建议
+## 正式 PERSONA 消息
 
-当前实现只改 `plugin.js` 的 `session/event` 处理器和气泡 `detail`，不动协议。如果维护者希望长期支持，可以把它提升为正式协议：新增 `PERSONA` 消息类型，helper 用独立字段渲染，避免拼接 `detail`。这需要 Python helper 一起改，所以本次没有做。
+人格不再只拼 `detail`，而是发送一条 `persona` 消息：
+
+```json
+{
+  "protocolVersion": 1,
+  "kind": "persona",
+  "persona": { "behavior": "deliberate", "label": "认真想", "p": 0.42 },
+  "animation": {
+    "state": "THINKING",
+    "activity": null,
+    "ttlMs": 1400,
+    "reason": "thinking clip"
+  },
+  "detail": "人格 认真想（deliberate） 42%"
+}
+```
+
+helper 的规则：
+
+- `animation.state` 必须是 `STATES` 之一或 `null`；
+- 只有 `base_state == IDLE`、`personaAnimate == true` 且非 `reducedMotion` 时才播放；
+- 用 `pulse` 播放 `ttlMs`，结束后回到 `IDLE`；
+- 忙碌时只更新气泡，不抢 `WORKING/THINKING/ERROR`；
+- `soothe / banter / set_boundary` 没有专用 clip，只走气泡；
+- `SUCCESS / ERROR` 不会被 persona 触发。
+
+## 上游实现
+
+- `src/protocol.js` 增加 `PERSONA` kind 与 `animation.state` 校验；
+- `src/persona-bridge.js` 增加 `personaAnimation()` 和 `message()`；
+- `src/plugin.js` 在 `observe()` 完成后发送 `persona` 消息；
+- `runtime/helper.py` 增加 `_apply_persona()`，只做空闲时的短脉冲；
+- `personaAnimate` 默认 `false`，不改变现有用户行为。
