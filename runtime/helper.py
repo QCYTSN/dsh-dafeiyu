@@ -68,6 +68,11 @@ def parse_message(line: str) -> dict[str, Any]:
     kind = message.get("kind")
     if kind in {"state", "pulse"} and message.get("state") not in STATES:
         raise ValueError("unsupported companion state")
+    if kind == "persona":
+        animation = message.get("animation")
+        state = animation.get("state") if isinstance(animation, dict) else None
+        if state is not None and state not in STATES:
+            raise ValueError("unsupported persona animation state")
     return message
 
 
@@ -451,6 +456,8 @@ def run_visual(recorder: EventRecorder, snapshot_path: Path | None = None) -> in
             elif kind == "alert":
                 if message.get("alert") == "APPROVAL":
                     self._notify_alert("APPROVAL")
+            elif kind == "persona":
+                self._apply_persona(message)
             elif kind in {"state", "pulse"}:
                 previous_base_state = self.model.base_state
                 state = str(message.get("state", "IDLE"))
@@ -511,6 +518,37 @@ def run_visual(recorder: EventRecorder, snapshot_path: Path | None = None) -> in
                     self.model.clear_overlay()
             else:
                 self._schedule_micro()
+
+        def _apply_persona(self, message: dict[str, Any]) -> None:
+            """Optional persona overlay: never fights a busy task state."""
+            detail = str(message.get("detail", ""))[:200]
+            animation = message.get("animation") if isinstance(message.get("animation"), dict) else {}
+            state = animation.get("state")
+            persona = message.get("persona") if isinstance(message.get("persona"), dict) else {}
+            label = str(persona.get("behavior", "persona"))
+            can_animate = (
+                state in STATES
+                and state not in {"SUCCESS", "ERROR"}
+                and state != self.model.base_state
+                and self.model.base_state == "IDLE"
+                and not self.reduced_motion
+            )
+            if can_animate:
+                ttl_ms = max(300, min(4000, int(animation.get("ttlMs", 1400))))
+                self.model.apply_pulse(
+                    state,
+                    ttl_ms,
+                    self._now_ms(),
+                    "IDLE",
+                    animation.get("activity"),
+                    complete_clip=True,
+                )
+                self.display_state = state
+                self._show_status(detail, f"人格 {label}", state, ttl_ms + 2200)
+                self._show_overlay(detail, f"人格 {label}", state, ttl_ms)
+            else:
+                # Busy host or expressive behavior: bubble only, no state change.
+                self._show_status(detail, f"人格 {label}", self.model.base_state, 4200)
 
         def _apply_config(self, message: dict[str, Any]) -> None:
             """Apply a live CONFIG message without restarting the window."""

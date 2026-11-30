@@ -24,6 +24,24 @@ test('protocol accepts the helper readiness handshake', () => {
   assert.equal(assertCompanionMessage(message).kind, 'ready')
 })
 
+test('protocol accepts persona messages with a valid animation state', () => {
+  const message = createMessage(CompanionMessageKind.PERSONA, {
+    persona: { behavior: 'soothe', label: '安抚' },
+    animation: { state: CompanionState.THINKING, activity: null, ttlMs: 1400 },
+    detail: '人格 安抚（soothe）',
+  })
+  assert.equal(assertCompanionMessage(message), message)
+  assert.deepEqual(JSON.parse(encodeMessage(message)), message)
+})
+
+test('protocol rejects an unknown persona animation state', () => {
+  const message = createMessage(CompanionMessageKind.PERSONA, {
+    persona: { behavior: 'soothe' },
+    animation: { state: 'DANCING' },
+  })
+  assert.throws(() => assertCompanionMessage(message), /Unknown persona animation state/)
+})
+
 test('protocol creates and encodes a multi-task message', () => {
   const message = createMessage(CompanionMessageKind.TASKS, {
     tasks: [
